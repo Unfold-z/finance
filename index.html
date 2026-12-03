@@ -37,6 +37,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .big{font-size:clamp(40px,12vw,52px);font-weight:800;line-height:1.05;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .meta{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:14px;font-weight:700}
 .meta span{white-space:nowrap}
+.bal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(16,20,24,.2)}
+.bal div{font-size:13px;font-weight:700;opacity:.7}
+.bal b{display:block;font-size:clamp(16px,5vw,20px);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;opacity:1}
+.bal .neg{color:#b42318}
 .hero{margin-top:16px}
 .sec{margin-top:28px}
 .sec h2{font-size:17px;margin:0 0 10px;font-weight:800}
@@ -124,6 +128,7 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
     <small id="hlabel">本月支出</small>
     <div class="big" id="total">—</div>
     <div class="meta" id="meta"></div>
+    <div class="bal" id="bal"></div>
   </div></div>
   <div class="sec"><h2>每日支出</h2><div class="days" id="days"></div><div class="axis" id="axis"></div></div>
   <div class="sec"><h2>分類<span class="pct">點一下只看該分類</span></h2><div class="cats" id="cats"></div></div>
@@ -265,8 +270,10 @@ function render() {
     const d = total - cmp;
     meta.push((isCur ? '比上月同期 ' : '比上月 ') + (d >= 0 ? '+' : '−') + fmt(Math.abs(d)));
   }
-  if (itotal > 0) meta.push('收入 ' + fmt(itotal));
   $('meta').innerHTML = meta.map(s => '<span>' + esc(s) + '</span>').join('');
+  const left = itotal - total;
+  $('bal').innerHTML = `<div>收入<b>${fmt(itotal)}</b></div><div>支出<b>${fmt(total)}</b></div>`
+    + `<div>結餘<b class="${left < 0 ? 'neg' : ''}">${left < 0 ? '−' : ''}${fmt(Math.abs(left))}</b></div>`;
 
   const daily = Array(dim).fill(0);
   exp.forEach(r => daily[r.d.getDate() - 1] += r.amount);
