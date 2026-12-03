@@ -102,6 +102,22 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
 .addc{width:100%;min-height:50px;margin-top:12px;border:1px dashed var(--sub);border-radius:14px;font-weight:700;color:var(--sub)}
 .hint{font-size:14px;color:var(--sub);margin:6px 0 0}
 .title{font-size:18px;font-weight:800}
+.sh{display:flex;justify-content:space-between;align-items:center}
+.sh h2{margin:0}
+.lnk{color:var(--sub);font-weight:700;font-size:15px;min-height:44px;padding:0 4px}
+.bsum{font-size:14px;color:var(--sub);margin:0 0 4px}
+.brow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);min-height:62px}
+.bmain{text-align:left;min-height:44px}
+.due{font-size:14px;color:var(--sub)}
+.due.late{color:var(--red);font-weight:700}
+.due.soon{color:var(--ink);font-weight:700}
+.bright{display:flex;align-items:center;gap:10px}
+.pay{min-height:40px;padding:0 14px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:800;font-size:15px;white-space:nowrap}
+.auto{font-size:13px;color:var(--sub);font-weight:700;border:1px solid var(--line);border-radius:8px;padding:6px 8px;white-space:nowrap}
+.two{display:flex;gap:10px}
+.two>div:first-child{flex:1}
+.hist{font-size:14px;color:var(--sub);display:grid;gap:2px}
+.hist div{display:flex;justify-content:space-between;gap:10px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -130,6 +146,11 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
     <div class="meta" id="meta"></div>
     <div class="bal" id="bal"></div>
   </div></div>
+  <div class="sec hide" id="bsec">
+    <div class="sh"><h2>繳費</h2><button class="lnk" id="gobill">管理 ›</button></div>
+    <div class="bsum" id="bsum"></div>
+    <div id="blist"></div>
+  </div>
   <div class="sec"><h2>每日支出</h2><div class="days" id="days"></div><div class="axis" id="axis"></div></div>
   <div class="sec"><h2>分類<span class="pct">點一下只看該分類</span></h2><div class="cats" id="cats"></div></div>
   <div class="sec"><h2 id="lh">明細</h2><div id="list"></div></div>
@@ -144,6 +165,50 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
   </div>
   <p class="hint">點分類可以改名、換圖示或隱藏；↑↓ 調整網頁上的順序。捷徑會自動把最近 30 天常用的排在最前面。</p>
   <div id="clist"></div>
+</div>
+
+<div id="billv" class="app hide">
+  <div class="top">
+    <button class="ib" id="bback" aria-label="返回">‹</button>
+    <span class="title">繳費管理</span>
+    <span style="width:44px"></span>
+  </div>
+  <p class="hint">信用卡按「已繳」只會標記，不會記支出；自動扣款的帳單到期當天會自動記一筆支出。點帳單可以修改。</p>
+  <div id="ball"></div>
+  <button class="addc" id="addbill">＋ 新增帳單</button>
+</div>
+
+<div class="sheet" id="psheet">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="pst">
+    <div class="ph"><h2 id="pst">繳費</h2><button class="ib" id="pclose" aria-label="關閉">✕</button></div>
+    <p class="hint" id="pinfo"></p>
+    <label for="pa" id="pal">這期金額</label><input id="pa" class="amt" inputmode="decimal" placeholder="0">
+    <label for="pd">繳費日期</label><input id="pd" type="date">
+    <div class="acts"><button class="btn" id="pok">確認已繳</button></div>
+    <div class="err" id="perr"></div>
+  </div>
+</div>
+
+<div class="sheet" id="bsheet">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="bst">
+    <div class="ph"><h2 id="bst">新增帳單</h2><button class="ib" id="bclose" aria-label="關閉">✕</button></div>
+    <div class="two">
+      <div><label for="bn">名稱</label><input id="bn" placeholder="例如：電費"></div>
+      <div style="width:84px;flex:none"><label for="bi">圖示</label><input id="bi" placeholder="🧾" style="font-size:22px;text-align:center"></div>
+    </div>
+    <label for="ba">金額（固定或大約）</label><input id="ba" inputmode="decimal" placeholder="不確定可以空白">
+    <label>多久繳一次</label><div class="chips" id="bcyc"></div>
+    <label for="bd">下次到期日</label><input id="bd" type="date">
+    <label>繳費時記成支出</label>
+    <div class="seg" style="margin-top:0"><button id="brY" class="on">要</button><button id="brN">不要（信用卡）</button></div>
+    <div id="bcatw"><label>記到哪個分類</label><div class="chips" id="bcat"></div></div>
+    <label>繳費方式</label>
+    <div class="seg" style="margin-top:0"><button id="baN" class="on">自己繳</button><button id="baY">自動扣款</button></div>
+    <div id="bhist"></div>
+    <div class="acts"><button class="btn del hide" id="bdel">刪除</button><button class="btn" id="bsave">儲存</button></div>
+    <div class="acts"><button class="btn del hide" id="bundo" style="flex:1">復原上一次繳費</button></div>
+    <div class="err" id="berr"></div>
+  </div>
 </div>
 
 <div class="sheet" id="csheet">
@@ -196,7 +261,7 @@ const sum = a => a.reduce((s, r) => s + r.amount, 0);
 let token = '';
 try { token = localStorage.getItem('fin_token') || ''; } catch (e) {}
 let cur = new Date(); cur = new Date(cur.getFullYear(), cur.getMonth(), 1);
-let rows = [], view = 'home', filter = null, editing = null, type = 'expense', cat = null, cEdit = null, cType = 'expense', cHidden = false;
+let rows = [], view = 'home', filter = null, editing = null, type = 'expense', cat = null, cEdit = null, cType = 'expense', cHidden = false, bills = null, bEdit = null, bCyc = 1, bRec = true, bAuto = false, bCat = null, payBill = null;
 
 async function rpc(fn, args = {}) {
   const r = await fetch(API + fn, {
@@ -215,13 +280,14 @@ function toast(m) {
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200);
 }
 function showLogin(msg) {
-  $('main').classList.add('hide'); $('catv').classList.add('hide'); $('fab').classList.add('hide');
+  $('main').classList.add('hide'); $('catv').classList.add('hide'); $('billv').classList.add('hide'); $('fab').classList.add('hide');
   $('login').classList.remove('hide'); $('lerr').textContent = msg || '';
 }
 function showMain() {
   $('login').classList.add('hide');
   $('main').classList.toggle('hide', view !== 'home');
   $('catv').classList.toggle('hide', view !== 'cats');
+  $('billv').classList.toggle('hide', view !== 'bills');
   $('fab').classList.toggle('hide', view !== 'home');
   window.scrollTo(0, 0);
 }
@@ -234,13 +300,17 @@ async function load() {
   const y = cur.getFullYear(), m = cur.getMonth();
   $('mlabel').textContent = y + ' 年 ' + (m + 1) + ' 月';
   try {
+    const bl = await rpc('list_bills').catch(() => null);
+    bills = bl ? bl.map(b => ({ ...b, amount: b.amount == null ? null : Number(b.amount) })) : null;
     const [list, cats] = await Promise.all([
       rpc('list_transactions', { p_from: ymd(new Date(y, m - 1, 1)), p_to: ymd(new Date(y, m + 1, 0)) }),
       rpc('list_categories')
     ]);
     rows = (list || []).map(r => ({ ...r, amount: Number(r.amount), d: new Date(r.occurred_at) }));
     setCats(cats);
-    render(); if (view === 'cats') renderCats();
+    render(); renderBills();
+    if (view === 'cats') renderCats();
+    if (view === 'bills') renderBillMgr();
     return true;
   } catch (e) {
     if (/密碼/.test(e.message)) {
@@ -438,6 +508,137 @@ $('cdel').onclick = async () => {
   finally { b.disabled = false; }
 };
 
+// ---------- 繳費 ----------
+const cycleText = n => n === 1 ? '每月' : n === 12 ? '每年' : `每 ${n} 個月`;
+const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const md = s => { const d = parseD(s); return `${d.getMonth() + 1}/${d.getDate()}`; };
+function dueLabel(b) {
+  const d = b.days_left, dt = parseD(b.next_due), t = `${dt.getMonth() + 1}/${dt.getDate()}（${WK[dt.getDay()]}）`;
+  if (d < 0) return { t: `已逾期 ${-d} 天・${t}`, c: 'late' };
+  if (d === 0) return { t: '今天到期・' + t, c: 'late' };
+  if (d === 1) return { t: '明天・' + t, c: 'soon' };
+  return { t: `${d} 天後・${t}`, c: d <= 3 ? 'soon' : '' };
+}
+function billRow(b, manage) {
+  const l = dueLabel(b);
+  return `<div class="brow"><span class="ic">${esc(b.icon)}</span>
+    <button class="bmain" data-id="${esc(b.id)}"><div class="t">${esc(b.name)}</div>
+      <div class="due ${l.c}">${esc(l.t)}${manage ? '・' + cycleText(b.interval_months) : ''}</div></button>
+    <span class="bright"><span class="num">${b.amount ? fmt(b.amount) : ''}</span>
+      ${b.auto_pay ? '<span class="auto">自動扣款</span>' : `<button class="pay" data-id="${esc(b.id)}">已繳</button>`}</span></div>`;
+}
+function renderBills() {
+  $('bsec').classList.toggle('hide', bills === null);
+  if (!bills) return;
+  const soon = bills.filter(b => b.days_left <= 30);
+  const known = soon.filter(b => b.amount), unknown = soon.length - known.length;
+  $('bsum').textContent = soon.length
+    ? `30 天內要繳 約 ${fmt(sum(known))}・${soon.length} 筆` + (unknown ? `（${unknown} 筆金額未填）` : '')
+    : '';
+  $('blist').innerHTML = soon.length ? soon.map(b => billRow(b, false)).join('') : '<div class="empty">30 天內沒有要繳的帳單</div>';
+}
+function renderBillMgr() {
+  $('ball').innerHTML = bills && bills.length ? bills.map(b => billRow(b, true)).join('') : '<div class="empty">還沒有帳單</div>';
+}
+function openPay(b) {
+  payBill = b;
+  $('pst').textContent = '繳 ' + b.name;
+  $('pinfo').textContent = b.record_expense
+    ? `會記一筆「${b.category || b.name}」支出，下次到期日自動往後推（${cycleText(b.interval_months)}）。`
+    : '只標記已繳、不會記支出（刷卡時已經記過了）。金額可填可不填，方便之後對照。';
+  $('pal').textContent = b.record_expense ? '這期金額' : '這期金額（選填）';
+  $('pa').value = b.amount || '';
+  $('pd').value = ymd(new Date());
+  $('perr').textContent = '';
+  $('psheet').classList.add('show');
+}
+function drawBillChips() {
+  const cyc = [1, 2, 3, 6, 12]; if (!cyc.includes(bCyc)) cyc.push(bCyc);
+  $('bcyc').innerHTML = cyc.map(n => `<button type="button" class="${n === bCyc ? 'on' : ''}" data-n="${n}">${cycleText(n)}</button>`).join('');
+  const list = CATS.filter(c => c.type === 'expense' && !c.hidden).map(c => [c.name, c.icon]);
+  if (bCat && !list.some(x => x[0] === bCat)) list.push([bCat, ICON[bCat] || '•']);
+  $('bcat').innerHTML = list.map(([c, i]) => `<button type="button" class="${c === bCat ? 'on' : ''}" data-c="${esc(c)}">${esc(i)} ${esc(c)}</button>`).join('');
+  $('brY').classList.toggle('on', bRec); $('brN').classList.toggle('on', !bRec);
+  $('baN').classList.toggle('on', !bAuto); $('baY').classList.toggle('on', bAuto);
+  $('bcatw').classList.toggle('hide', !bRec);
+}
+function openBill(b) {
+  bEdit = b || null;
+  $('bst').textContent = b ? '修改帳單' : '新增帳單';
+  $('bn').value = b ? b.name : ''; $('bi').value = b ? b.icon : '';
+  $('ba').value = b && b.amount ? b.amount : '';
+  $('bd').value = b ? b.next_due : ymd(new Date());
+  bCyc = b ? b.interval_months : 1; bRec = b ? b.record_expense : true; bAuto = b ? b.auto_pay : false; bCat = b ? b.category : null;
+  drawBillChips();
+  const h = b ? b.history : [];
+  $('bhist').innerHTML = h.length ? '<label>最近繳費</label><div class="hist">' + h.map(p =>
+    `<div><span>${md(p.due_date)} 期・${p.auto ? '自動扣款' : '繳於 ' + (new Date(p.paid_at).getMonth() + 1) + '/' + new Date(p.paid_at).getDate()}</span><span class="num">${p.amount ? fmt(Number(p.amount)) : '—'}</span></div>`).join('') + '</div>' : '';
+  for (const id of ['bdel', 'bundo']) { const x = $(id); x.classList.remove('arm'); }
+  $('bdel').textContent = '刪除'; $('bundo').textContent = '復原上一次繳費';
+  $('bdel').classList.toggle('hide', !b);
+  $('bundo').classList.toggle('hide', !(b && h.length));
+  $('berr').textContent = '';
+  $('bsheet').classList.add('show');
+}
+const closeSheets = () => document.querySelectorAll('.sheet.show').forEach(x => x.classList.remove('show'));
+const billClick = e => {
+  const pay = e.target.closest('.pay');
+  if (pay) { const b = bills.find(x => String(x.id) === pay.dataset.id); if (b) openPay(b); return; }
+  const m = e.target.closest('.bmain');
+  if (m) { const b = bills.find(x => String(x.id) === m.dataset.id); if (b) openBill(b); }
+};
+$('blist').onclick = billClick;
+$('ball').onclick = billClick;
+$('gobill').onclick = () => { view = 'bills'; renderBillMgr(); showMain(); };
+$('bback').onclick = () => { view = 'home'; showMain(); };
+$('addbill').onclick = () => openBill(null);
+$('pclose').onclick = closeSheets;
+$('bclose').onclick = closeSheets;
+$('psheet').onclick = e => { if (e.target === $('psheet')) closeSheets(); };
+$('bsheet').onclick = e => { if (e.target === $('bsheet')) closeSheets(); };
+$('bcyc').onclick = e => { const b = e.target.closest('button'); if (b) { bCyc = Number(b.dataset.n); drawBillChips(); } };
+$('bcat').onclick = e => { const b = e.target.closest('button'); if (b) { bCat = bCat === b.dataset.c ? null : b.dataset.c; drawBillChips(); } };
+$('brY').onclick = () => { bRec = true; drawBillChips(); };
+$('brN').onclick = () => { bRec = false; drawBillChips(); };
+$('baN').onclick = () => { bAuto = false; drawBillChips(); };
+$('baY').onclick = () => { bAuto = true; drawBillChips(); };
+$('pok').onclick = async () => {
+  const raw = $('pa').value.replace(/,/g, '').trim(), amt = raw ? parseFloat(raw) : null;
+  if (payBill.record_expense && !(amt > 0)) { $('perr').textContent = '請輸入這期金額'; return; }
+  const d = $('pd').value;
+  const paid = d && d !== ymd(new Date()) ? (() => { const x = parseD(d); x.setHours(12); return x.toISOString(); })() : null;
+  $('pok').disabled = true;
+  try {
+    const r = await rpc('pay_bill', { p_bill_id: payBill.id, p_amount: amt, p_paid_at: paid });
+    toast(r && r.message ? r.message : '已繳'); closeSheets(); await load();
+  } catch (err) { $('perr').textContent = err.message; }
+  finally { $('pok').disabled = false; }
+};
+$('bsave').onclick = async () => {
+  const name = $('bn').value.trim();
+  if (!name) { $('berr').textContent = '請輸入帳單名稱'; return; }
+  if (!$('bd').value) { $('berr').textContent = '請選下次到期日'; return; }
+  const raw = $('ba').value.replace(/,/g, '').trim(), amt = raw ? parseFloat(raw) : null;
+  $('bsave').disabled = true;
+  try {
+    await rpc('save_bill', { p_id: bEdit ? bEdit.id : null, p_name: name, p_next_due: $('bd').value, p_interval_months: bCyc,
+      p_amount: amt, p_icon: oneEmoji($('bi').value) || null, p_record_expense: bRec, p_category: bRec ? bCat : null,
+      p_auto_pay: bAuto, p_note: bEdit ? bEdit.note : null });
+    toast(bEdit ? '帳單已更新' : '已新增帳單'); closeSheets(); await load();
+  } catch (err) { $('berr').textContent = err.message; }
+  finally { $('bsave').disabled = false; }
+};
+const armed = async (id, label, fn) => {
+  const b = $(id);
+  if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = '確定' + label + '？'; return; }
+  b.disabled = true;
+  try { await fn(); closeSheets(); await load(); }
+  catch (err) { $('berr').textContent = err.message; b.classList.remove('arm'); b.textContent = label; }
+  finally { b.disabled = false; }
+};
+$('bdel').onclick = () => armed('bdel', '刪除', async () => { await rpc('delete_bill', { p_id: bEdit.id }); toast('已刪除帳單'); });
+$('bundo').onclick = () => armed('bundo', '復原上一次繳費', async () => { await rpc('undo_bill_payment', { p_bill_id: bEdit.id }); toast('已復原，到期日改回上一期'); });
+
 $('go').onclick = async () => {
   const v = $('tk').value.trim();
   if (!v) { $('lerr').textContent = '請輸入密碼'; return; }
@@ -472,7 +673,7 @@ $('del').onclick = async () => {
   finally { b.disabled = false; }
 };
 $('logout').onclick = () => { try { localStorage.removeItem('fin_token'); } catch (e) {} token = ''; showLogin(''); };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && token && !$('sheet').classList.contains('show') && !$('csheet').classList.contains('show')) load(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && !document.querySelector('.sheet.show')) load(); });
 
 if (token) { showMain(); load(); } else showLogin();
 }
