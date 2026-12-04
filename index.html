@@ -181,6 +181,22 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
   </div>
   <p class="hint">點分類可以改名、換圖示或隱藏；↑↓ 調整網頁上的順序。捷徑會自動把最近 30 天常用的排在最前面。</p>
   <div id="clist"></div>
+  <div class="sec hide" id="msec">
+    <h2>Apple Pay 商家對應</h2>
+    <p class="hint" style="margin-top:0">用 Apple Pay 第一次在某家店刷卡時選的分類會記在這裡。把名稱縮短成關鍵字（例如「全家」），所有分店都會套用。</p>
+    <div id="mlist"></div>
+    <button class="addc" id="addm">＋ 新增商家對應</button>
+  </div>
+</div>
+
+<div class="sheet" id="msheet">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mst">
+    <div class="ph"><h2 id="mst">商家對應</h2><button class="ib" id="mclose" aria-label="關閉">✕</button></div>
+    <label for="mp">商家名稱或關鍵字</label><input id="mp" placeholder="例如：全家">
+    <label>自動記到</label><div class="chips" id="mcat"></div>
+    <div class="acts"><button class="btn del hide" id="mdel">刪除</button><button class="btn" id="msave">儲存</button></div>
+    <div class="err" id="merr"></div>
+  </div>
 </div>
 
 <div id="billv" class="app hide">
@@ -492,7 +508,50 @@ function oneEmoji(v) {
   v = v.trim(); if (!v) return '';
   try { return [...new Intl.Segmenter().segment(v)][0].segment; } catch (e) { return [...v][0]; }
 }
-$('gocat').onclick = () => { view = 'cats'; renderCats(); showMain(); };
+$('gocat').onclick = () => { view = 'cats'; renderCats(); showMain(); loadRules(); };
+let rules = [], mEdit = null, mCat = null;
+async function loadRules() {
+  try { rules = await rpc('list_merchant_rules') || []; $('msec').classList.remove('hide'); }
+  catch (e) { $('msec').classList.add('hide'); return; }
+  $('mlist').innerHTML = rules.length ? rules.map(r => `
+    <button class="row" data-id="${esc(r.id)}"><span class="ic">${esc(ICON[r.category] || '•')}</span>
+      <span><div class="t">${esc(r.pattern)}</div><div class="n">→ ${esc(r.category)}</div></span><span class="num">›</span></button>`).join('')
+    : '<div class="empty">還沒有。用 Apple Pay 刷卡選過分類後就會出現在這裡</div>';
+}
+function drawMChips() {
+  const list = CATS.filter(c => c.type === 'expense' && !c.hidden).map(c => [c.name, c.icon]);
+  if (mCat && !list.some(x => x[0] === mCat)) list.push([mCat, ICON[mCat] || '•']);
+  $('mcat').innerHTML = list.map(([c, i]) => `<button type="button" class="${c === mCat ? 'on' : ''}" data-c="${esc(c)}">${esc(i)} ${esc(c)}</button>`).join('');
+}
+function openRule(r) {
+  mEdit = r || null; mCat = r ? r.category : null;
+  $('mst').textContent = r ? '修改商家對應' : '新增商家對應';
+  $('mp').value = r ? r.pattern : '';
+  drawMChips();
+  const d = $('mdel'); d.classList.toggle('hide', !r); d.classList.remove('arm'); d.textContent = '刪除';
+  $('merr').textContent = '';
+  $('msheet').classList.add('show');
+}
+$('mlist').onclick = e => { const b = e.target.closest('.row'); if (!b) return; const r = rules.find(x => String(x.id) === b.dataset.id); if (r) openRule(r); };
+$('addm').onclick = () => openRule(null);
+$('mclose').onclick = () => $('msheet').classList.remove('show');
+$('msheet').onclick = e => { if (e.target === $('msheet')) $('msheet').classList.remove('show'); };
+$('mcat').onclick = e => { const b = e.target.closest('button'); if (b) { mCat = b.dataset.c; drawMChips(); } };
+$('msave').onclick = async () => {
+  const pat = $('mp').value.trim();
+  if (!pat) { $('merr').textContent = '請輸入商家名稱或關鍵字'; return; }
+  if (!mCat) { $('merr').textContent = '請選分類'; return; }
+  $('msave').disabled = true;
+  try { await rpc('save_merchant_rule', { p_id: mEdit ? mEdit.id : null, p_pattern: pat, p_category: mCat }); toast('已儲存'); $('msheet').classList.remove('show'); await loadRules(); }
+  catch (err) { $('merr').textContent = err.message; }
+  finally { $('msave').disabled = false; }
+};
+$('mdel').onclick = async () => {
+  const b = $('mdel');
+  if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = '確定刪除？'; return; }
+  try { await rpc('delete_merchant_rule', { p_id: mEdit.id }); toast('已刪除'); $('msheet').classList.remove('show'); await loadRules(); }
+  catch (err) { $('merr').textContent = err.message; }
+};
 $('back').onclick = () => { view = 'home'; showMain(); render(); };
 $('clist').onclick = async e => {
   const add = e.target.closest('.addc'); if (add) return openCat(null, add.dataset.t);
