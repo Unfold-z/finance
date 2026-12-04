@@ -106,6 +106,12 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
 .sh h2{margin:0}
 .lnk{color:var(--sub);font-weight:700;font-size:15px;min-height:44px;padding:0 4px}
 .bsum{font-size:14px;color:var(--sub);margin:0 0 4px}
+.fold{display:flex;align-items:center;gap:8px;min-height:44px;flex:1;text-align:left}
+.car{display:inline-block;font-size:22px;line-height:1;width:14px;transition:transform .15s}
+.fold[aria-expanded=true] .car{transform:rotate(90deg)}
+.flag{font-size:13px;font-weight:800;color:#fff;background:var(--red);border-radius:8px;padding:2px 8px}
+.flag:empty{display:none}
+@media(prefers-reduced-motion:reduce){.car{transition:none}}
 .brow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);min-height:62px}
 .bmain{text-align:left;min-height:44px}
 .due{font-size:14px;color:var(--sub)}
@@ -146,14 +152,17 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
     <div class="meta" id="meta"></div>
     <div class="bal" id="bal"></div>
   </div></div>
-  <div class="sec hide" id="bsec">
-    <div class="sh"><h2>繳費</h2><button class="lnk" id="gobill">管理 ›</button></div>
-    <div class="bsum" id="bsum"></div>
-    <div id="blist"></div>
-  </div>
   <div class="sec"><h2>每日支出</h2><div class="days" id="days"></div><div class="axis" id="axis"></div></div>
   <div class="sec"><h2>分類<span class="pct">點一下只看該分類</span></h2><div class="cats" id="cats"></div></div>
   <div class="sec"><h2 id="lh">明細</h2><div id="list"></div></div>
+  <div class="sec hide" id="bsec">
+    <div class="sh">
+      <button class="fold" id="bfold" aria-expanded="false" aria-controls="bbody"><span class="car" aria-hidden="true">›</span><h2>繳費</h2><span class="flag" id="bflag"></span></button>
+      <button class="lnk" id="gobill">管理 ›</button>
+    </div>
+    <div class="bsum" id="bsum"></div>
+    <div id="bbody" class="hide"><div id="blist"></div></div>
+  </div>
   <div class="foot"><button id="logout">登出這支手機</button></div>
 </div>
 
@@ -532,6 +541,8 @@ function renderBills() {
   if (!bills) return;
   const soon = bills.filter(b => b.days_left <= 30);
   const known = soon.filter(b => b.amount), unknown = soon.length - known.length;
+  const late = bills.filter(b => !b.auto_pay && b.days_left <= 0).length;
+  $('bflag').textContent = late ? late + ' 筆到期' : '';
   $('bsum').textContent = soon.length
     ? `30 天內要繳 約 ${fmt(sum(known))}・${soon.length} 筆` + (unknown ? `（${unknown} 筆金額未填）` : '')
     : '';
@@ -588,6 +599,14 @@ const billClick = e => {
   if (m) { const b = bills.find(x => String(x.id) === m.dataset.id); if (b) openBill(b); }
 };
 $('blist').onclick = billClick;
+let bOpen = false;
+try { bOpen = localStorage.getItem('fin_bills_open') === '1'; } catch (e) {}
+const setFold = o => {
+  bOpen = o; $('bbody').classList.toggle('hide', !o); $('bfold').setAttribute('aria-expanded', String(o));
+  try { localStorage.setItem('fin_bills_open', o ? '1' : '0'); } catch (e) {}
+};
+setFold(bOpen);
+$('bfold').onclick = () => setFold(!bOpen);
 $('ball').onclick = billClick;
 $('gobill').onclick = () => { view = 'bills'; renderBillMgr(); showMain(); };
 $('bback').onclick = () => { view = 'home'; showMain(); };
