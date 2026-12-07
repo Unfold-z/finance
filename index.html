@@ -58,6 +58,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .days i.today{opacity:1;background:var(--ink)}
 .axis{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-top:4px}
 .cats{display:grid;gap:2px}
+.cgh{display:flex;justify-content:space-between;font-size:14px;font-weight:800;color:var(--sub);padding:12px 10px 2px}
 .cat{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:8px 10px;border-radius:12px;text-align:left;width:100%}
 .cat.on{background:var(--card)}
 .cat .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
@@ -163,7 +164,7 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
     <div class="meta" id="meta"></div>
     <div class="bal" id="bal"></div>
   </div></div>
-  <div class="sec"><h2>每日支出</h2><div class="days" id="days"></div><div class="axis" id="axis"></div></div>
+  <div class="sec"><h2>每日支出<span class="pct">只算日常，不含固定支出</span></h2><div class="days" id="days"></div><div class="axis" id="axis"></div></div>
   <div class="sec"><h2>分類<span class="pct">點一下看該分類明細</span></h2><div class="cats" id="cats"></div></div>
   <div class="foot"><button id="logout">登出這支手機</button></div>
 </div>
@@ -248,6 +249,8 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
     <label for="ci">圖示（一個 emoji）</label><input id="ci" placeholder="🏷️" style="font-size:24px">
     <label>捷徑和選單裡</label>
     <div class="seg" style="margin-top:0"><button id="cShow" class="on">顯示</button><button id="cHide">隱藏</button></div>
+    <div id="cfixw"><label>支出類型</label>
+    <div class="seg" style="margin-top:0"><button id="cDaily" class="on">日常</button><button id="cFixed">固定（房貸、水電…）</button></div></div>
     <p class="hint" id="crename"></p>
     <div class="acts"><button class="btn del hide" id="cdel">刪除</button><button class="btn" id="csave">儲存</button></div>
     <div class="err" id="cerr"></div>
@@ -282,7 +285,7 @@ input{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--c
 const API = 'https://xmzflspyfdbnwnygxpom.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_931fxUTQkUTdt_Laf3lnJg_Jx-wVb6-';
 
-let CATS = [], ICON = {};
+let CATS = [], ICON = {}, FIXED = new Set();
 const WK = '日一二三四五六';
 
 const $ = id => document.getElementById(id);
@@ -292,11 +295,12 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const localDT = d => ymd(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 const sum = a => a.reduce((s, r) => s + r.amount, 0);
+const isFixed = r => FIXED.has(r.category) || r.source === 'bill' || r.source === 'autopay';
 
 let token = '';
 try { token = localStorage.getItem('fin_token') || ''; } catch (e) {}
 let cur = new Date(); cur = new Date(cur.getFullYear(), cur.getMonth(), 1);
-let rows = [], view = 'home', filter = null, editing = null, type = 'expense', cat = null, cEdit = null, cType = 'expense', cHidden = false, bills = null, bEdit = null, bCyc = 1, bRec = true, bAuto = false, bCat = null, payBill = null;
+let rows = [], view = 'home', filter = null, editing = null, type = 'expense', cat = null, cEdit = null, cType = 'expense', cHidden = false, cFix = false, bills = null, bEdit = null, bCyc = 1, bRec = true, bAuto = false, bCat = null, payBill = null;
 
 async function rpc(fn, args = {}) {
   const r = await fetch(API + fn, {
@@ -335,6 +339,7 @@ function go(v) { view = v; if (v === 'list' || v === 'home') render(); if (v ===
 function setCats(list) {
   CATS = (list || []).sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
   ICON = Object.fromEntries(CATS.map(c => [c.name, c.icon]));
+  FIXED = new Set(CATS.filter(c => c.fixed).map(c => c.name));
 }
 
 async function load() {
@@ -365,8 +370,10 @@ function render() {
   const y = cur.getFullYear(), m = cur.getMonth();
   const same = r => r.d.getFullYear() === y && r.d.getMonth() === m;
   const inMonth = rows.filter(same);
-  const prevExp = rows.filter(r => !same(r) && r.type === 'expense');
+  const prevExp = rows.filter(r => !same(r) && r.type === 'expense' && !isFixed(r));
   const exp = inMonth.filter(r => r.type === 'expense');
+  const dailyExp = exp.filter(r => !isFixed(r)), fixedExp = exp.filter(isFixed);
+  const dtotal = sum(dailyExp), ftotal = sum(fixedExp);
   const total = sum(exp), itotal = sum(inMonth.filter(r => r.type === 'income'));
   const now = new Date();
   const isCur = now.getFullYear() === y && now.getMonth() === m;
@@ -374,11 +381,11 @@ function render() {
 
   $('hlabel').textContent = isCur ? '本月支出' : (m + 1) + ' 月支出';
   $('total').textContent = fmt(total);
-  const meta = ['日均 ' + fmt(total / (isCur ? now.getDate() : dim)), exp.length + ' 筆'];
+  const meta = [`日常 ${fmt(dtotal)}｜固定 ${fmt(ftotal)}`, '日常日均 ' + fmt(dtotal / (isCur ? now.getDate() : dim))];
   const cmp = isCur ? sum(prevExp.filter(r => r.d.getDate() <= now.getDate())) : sum(prevExp);
   if (prevExp.length) {
-    const d = total - cmp;
-    meta.push((isCur ? '比上月同期 ' : '比上月 ') + (d >= 0 ? '+' : '−') + fmt(Math.abs(d)));
+    const d = dtotal - cmp;
+    meta.push((isCur ? '日常比上月同期 ' : '日常比上月 ') + (d >= 0 ? '+' : '−') + fmt(Math.abs(d)));
   }
   $('meta').innerHTML = meta.map(s => '<span>' + esc(s) + '</span>').join('');
   const left = itotal - total;
@@ -386,7 +393,7 @@ function render() {
     + `<div>結餘<b class="${left < 0 ? 'neg' : ''}">${left < 0 ? '−' : ''}${fmt(Math.abs(left))}</b></div>`;
 
   const daily = Array(dim).fill(0);
-  exp.forEach(r => daily[r.d.getDate() - 1] += r.amount);
+  dailyExp.forEach(r => daily[r.d.getDate() - 1] += r.amount);
   const mx = Math.max(...daily, 1);
   $('days').innerHTML = daily.map((v, i) => {
     const c = isCur && i + 1 === now.getDate() ? 'today' : v ? 'has' : '';
@@ -394,15 +401,19 @@ function render() {
   }).join('');
   $('axis').innerHTML = `<span>1 日</span><span>${Math.ceil(dim / 2)} 日</span><span>${dim} 日</span>`;
 
-  const byCat = {};
-  exp.forEach(r => byCat[r.category] = (byCat[r.category] || 0) + r.amount);
-  const cs = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-  $('cats').innerHTML = cs.length ? cs.map(([c, v]) => `
+  const group = (list, label, gtotal) => {
+    const by = {};
+    list.forEach(r => by[r.category] = (by[r.category] || 0) + r.amount);
+    const cs = Object.entries(by).sort((a, b) => b[1] - a[1]);
+    if (!cs.length) return '';
+    return `<div class="cgh"><span>${label}</span><span class="num">${fmt(gtotal)}</span></div>` + cs.map(([c, v]) => `
     <button class="cat${filter === c ? ' on' : ''}" data-c="${esc(c)}">
-      <span>${esc(ICON[c] || '•')} ${esc(c)}<span class="pct">${Math.round(v / total * 100)}%</span></span>
+      <span>${esc(ICON[c] || '•')} ${esc(c)}<span class="pct">${Math.round(v / gtotal * 100)}%</span></span>
       <span class="num">${fmt(v)}</span>
       <span class="bar"><span style="width:${v / cs[0][1] * 100}%"></span></span>
-    </button>`).join('') : '<div class="empty">這個月還沒有支出</div>';
+    </button>`).join('');
+  };
+  $('cats').innerHTML = exp.length ? group(dailyExp, '日常', dtotal) + group(fixedExp, '固定', ftotal) : '<div class="empty">這個月還沒有支出</div>';
 
   const shown = inMonth.filter(r => !filter || r.category === filter).sort((a, b) => b.d - a.d || b.id - a.id);
   $('lh').textContent = filter ? '明細・' + filter : (m + 1) + ' 月明細';
@@ -481,7 +492,7 @@ function renderCats() {
     return `<div class="sec"><h2>${label}</h2>${list.map((c, i) => `
       <div class="crow${c.hidden ? ' dim' : ''}">
         <button class="cmain" data-id="${esc(c.id)}"><span class="ic">${esc(c.icon)}</span>
-          <span><div class="t">${esc(c.name)}${c.hidden ? '<span class="tag">隱藏</span>' : ''}</div><div class="n">${esc(c.count)} 筆紀錄</div></span></button>
+          <span><div class="t">${esc(c.name)}${c.fixed ? '<span class="tag">固定</span>' : ''}${c.hidden ? '<span class="tag">隱藏</span>' : ''}</div><div class="n">${esc(c.count)} 筆紀錄</div></span></button>
         <button class="ib mv" data-id="${esc(c.id)}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="往上">↑</button>
         <button class="ib mv" data-id="${esc(c.id)}" data-d="1" ${i === list.length - 1 ? 'disabled' : ''} aria-label="往下">↓</button>
       </div>`).join('')}
@@ -490,13 +501,14 @@ function renderCats() {
   $('clist').innerHTML = sec('expense', '支出分類') + sec('income', '收入分類');
 }
 async function reloadCats() { setCats(await rpc('list_categories')); renderCats(); render(); }
-function setCType(t) { cType = t; $('cExp').classList.toggle('on', t === 'expense'); $('cInc').classList.toggle('on', t === 'income'); }
+function setCType(t) { cType = t; $('cExp').classList.toggle('on', t === 'expense'); $('cInc').classList.toggle('on', t === 'income'); $('cfixw').classList.toggle('hide', t !== 'expense'); }
+function setCFix(f) { cFix = f; $('cDaily').classList.toggle('on', !f); $('cFixed').classList.toggle('on', f); }
 function setCHidden(h) { cHidden = h; $('cShow').classList.toggle('on', !h); $('cHide').classList.toggle('on', h); }
 function openCat(c, t) {
   cEdit = c || null;
   $('cst').textContent = c ? '修改分類' : '新增分類';
   $('cn').value = c ? c.name : ''; $('ci').value = c ? c.icon : '';
-  setCType(c ? c.type : t || 'expense'); setCHidden(c ? c.hidden : false);
+  setCType(c ? c.type : t || 'expense'); setCHidden(c ? c.hidden : false); setCFix(c ? !!c.fixed : false);
   $('crename').textContent = c && c.count ? `改名後，原本 ${c.count} 筆紀錄會一起改成新名稱。` : '';
   const d = $('cdel'); d.classList.toggle('hide', !c); d.classList.remove('arm'); d.textContent = '刪除';
   $('cerr').textContent = '';
@@ -568,6 +580,8 @@ $('clist').onclick = async e => {
 $('cExp').onclick = () => setCType('expense');
 $('cInc').onclick = () => setCType('income');
 $('cShow').onclick = () => setCHidden(false);
+$('cDaily').onclick = () => setCFix(false);
+$('cFixed').onclick = () => setCFix(true);
 $('cHide').onclick = () => setCHidden(true);
 $('cclose').onclick = closeCat;
 $('csheet').onclick = e => { if (e.target === $('csheet')) closeCat(); };
@@ -576,7 +590,7 @@ $('csave').onclick = async () => {
   if (!name) { $('cerr').textContent = '請輸入分類名稱'; return; }
   $('csave').disabled = true;
   try {
-    await rpc('save_category', { p_id: cEdit ? cEdit.id : null, p_name: name, p_icon: oneEmoji($('ci').value) || null, p_type: cType, p_hidden: cHidden });
+    await rpc('save_category', { p_id: cEdit ? cEdit.id : null, p_name: name, p_icon: oneEmoji($('ci').value) || null, p_type: cType, p_hidden: cHidden, p_fixed: cType === 'expense' ? cFix : false });
     toast(cEdit ? '分類已更新' : '已新增分類'); closeCat();
     if (cEdit && cEdit.name !== name && filter === cEdit.name) filter = null;
     await load();
